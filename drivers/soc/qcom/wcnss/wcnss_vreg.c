@@ -15,6 +15,7 @@
 #include <linux/list.h>
 #include <linux/slab.h>
 #include <linux/clk.h>
+#include <linux/iopoll.h>
 
 static void __iomem *msm_wcnss_base;
 static LIST_HEAD(power_on_lock_list);
@@ -310,9 +311,10 @@ void  wcnss_iris_reset(u32 reg, void __iomem *pmu_conf_reg)
 	writel_relaxed(reg, pmu_conf_reg);
 
 	/* Wait for PMU_CFG.iris_reg_reset_sts */
-	while (readl_relaxed(pmu_conf_reg) &
-			WCNSS_PMU_CFG_IRIS_RESET_STS)
-		cpu_relax();
+	if (readl_relaxed_poll_timeout(pmu_conf_reg, reg,
+				!(reg & WCNSS_PMU_CFG_IRIS_RESET_STS),
+				10, 1000))
+		wcnss_log(ERR, "IRIS reset timeout\n");
 
 	/* Reset iris reset bit */
 	reg &= ~WCNSS_PMU_CFG_IRIS_RESET;
@@ -408,9 +410,10 @@ configure_iris_xo(struct device *dev,
 				writel_relaxed(reg, pmu_conf_reg);
 
 				/* Wait for PMU_CFG.iris_reg_read_sts */
-				while (readl_relaxed(pmu_conf_reg) &
-						WCNSS_PMU_CFG_IRIS_XO_READ_STS)
-					cpu_relax();
+				if (readl_relaxed_poll_timeout(pmu_conf_reg, reg,
+					!(reg & WCNSS_PMU_CFG_IRIS_XO_READ_STS),
+					10, 1000))
+					wcnss_log(ERR, "IRIS read timeout\n");
 
 				iris_reg = readl_relaxed(iris_read_reg);
 				wcnss_log(INFO, "IRIS Reg: %08x\n", iris_reg);
@@ -470,9 +473,10 @@ xo_configure:
 		writel_relaxed(reg, pmu_conf_reg);
 
 		/* Wait for XO configuration to finish */
-		while (readl_relaxed(pmu_conf_reg) &
-						WCNSS_PMU_CFG_IRIS_XO_CFG_STS)
-			cpu_relax();
+		if (readl_relaxed_poll_timeout(pmu_conf_reg, reg,
+				!(reg & WCNSS_PMU_CFG_IRIS_XO_CFG_STS),
+				10, 1000))
+			wcnss_log(ERR, "IRIS XO config timeout\n");
 
 		/* Stop IRIS XO configuration */
 		reg &= ~(WCNSS_PMU_CFG_GC_BUS_MUX_SEL_TOP |

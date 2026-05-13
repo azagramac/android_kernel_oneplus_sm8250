@@ -133,6 +133,7 @@ static inline void spm_register_write_sync(struct spm_driver_data *drv,
 					enum spm_reg reg, u32 val)
 {
 	u32 ret;
+	int timeout = 1000;
 
 	if (!drv->reg_data->reg_offset[reg])
 		return;
@@ -145,7 +146,10 @@ static inline void spm_register_write_sync(struct spm_driver_data *drv,
 		if (ret == val)
 			break;
 		cpu_relax();
-	} while (1);
+	} while (--timeout);
+
+	if (!timeout)
+		pr_err_ratelimited("spm: write sync timeout for reg %d\n", reg);
 }
 
 static inline u32 spm_register_read(struct spm_driver_data *drv,
